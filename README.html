@@ -337,6 +337,7 @@
                 <ul class="visible nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#definition">Definition</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#format">Format</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#supported-workflow-frameworks">Supported Workflow Frameworks</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#installation">Installation</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#examples">Examples</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#simple-example">Simple Example</a></li>
@@ -373,6 +374,51 @@ between input and output of the different Python functions.</p>
 the connections between the different Python functions and a conda environment file to define the software dependencies.
 The files are not intended to be human readable, but rather interact as a machine readable exchange format between the
 different workflow engines to enable interoperability.</p>
+</section>
+<section id="supported-workflow-frameworks">
+<h2>Supported Workflow Frameworks<a class="headerlink" href="#supported-workflow-frameworks" title="Link to this heading">#</a></h2>
+<p>The following workflow management systems and execution engines are currently supported. “Import from PWD” means a
+<code class="docutils literal notranslate"><span class="pre">workflow.json</span></code> can be loaded and executed by that engine; “Export to PWD” means a workflow defined natively in that
+engine can be converted to a <code class="docutils literal notranslate"><span class="pre">workflow.json</span></code>:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Name</p></th>
+<th class="head"><p>Import from Python Workflow Definition</p></th>
+<th class="head text-center"><p>Export to Python Workflow Definition</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><a class="reference external" href="https://github.com/aiidateam/aiida-workgraph">aiida-workgraph</a></p></td>
+<td><p>✅</p></td>
+<td class="text-center"><p>✅</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://github.com/materialsproject/jobflow">jobflow</a></p></td>
+<td><p>✅</p></td>
+<td class="text-center"><p>✅</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference external" href="https://github.com/pyiron/pyiron_base">pyiron_base</a></p></td>
+<td><p>✅</p></td>
+<td class="text-center"><p>✅</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://github.com/pyiron/pyiron_workflow">pyiron_workflow</a></p></td>
+<td><p>✅</p></td>
+<td class="text-center"><p>✅</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference external" href="https://github.com/pyiron/executorlib">executorlib</a></p></td>
+<td><p>supported, but the workflow is executed directly</p></td>
+<td class="text-center"><p>✅ <a class="footnote-reference brackets" href="#id2" id="id1" role="doc-noteref"><span class="fn-bracket">[</span>1<span class="fn-bracket">]</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://www.python.org">Python</a></p></td>
+<td><p>supported, but the workflow is executed directly</p></td>
+<td class="text-center"><p>❌</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference external" href="https://github.com/common-workflow-language/">CWL</a></p></td>
+<td><p>supported, but inputs are stored in pickle files</p></td>
+<td class="text-center"><p>❌</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 </section>
 <section id="installation">
 <h2>Installation<a class="headerlink" href="#installation" title="Link to this heading">#</a></h2>
@@ -532,6 +578,13 @@ is implemented for all three simulation codes based on a shared workflow definit
 </tbody>
 </table>
 </div>
+<hr class="footnotes docutils" />
+<aside class="footnote-list brackets">
+<aside class="footnote brackets" id="id2" role="doc-footnote">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id1">1</a><span class="fn-bracket">]</span></span>
+<p>executorlib’s export support is built into the <code class="docutils literal notranslate"><span class="pre">executorlib</span></code> package itself (<code class="docutils literal notranslate"><span class="pre">SingleNodeExecutor(export_workflow_filename=...)</span></code>), rather than shipped as part of <code class="docutils literal notranslate"><span class="pre">python_workflow_definition</span></code> as for the other supported frameworks above. See <a class="reference internal" href="example_workflows/arithmetic/executorlib.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">example_workflows/arithmetic/executorlib.ipynb</span></code></span></a>.</p>
+</aside>
+</aside>
 </section>
 </section>
 <div class="toctree-wrapper compound">
@@ -597,6 +650,7 @@ is implemented for all three simulation codes based on a shared workflow definit
     <ul class="visible nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#definition">Definition</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#format">Format</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#supported-workflow-frameworks">Supported Workflow Frameworks</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#installation">Installation</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#examples">Examples</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#simple-example">Simple Example</a></li>
