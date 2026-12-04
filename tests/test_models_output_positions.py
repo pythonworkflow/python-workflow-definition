@@ -9,6 +9,7 @@ from python_workflow_definition.models import (
     PythonWorkflowDefinitionFunctionNode,
     PythonWorkflowDefinitionWorkflow,
 )
+from python_workflow_definition.shared import reject_output_positions
 
 
 @pytest.mark.parametrize(
@@ -94,3 +95,23 @@ def test_workflow_json_preserves_metadata_and_ports(port):
     )
     assert json.loads(workflow.dump_json()) == data
     assert PythonWorkflowDefinitionWorkflow.load_json_str(workflow.dump_json()) == data
+
+
+def test_reject_output_positions():
+    workflow = {
+        "nodes": [
+            {
+                "id": 1,
+                "type": "function",
+                "value": "module.function",
+                "outputPositions": {},
+            }
+        ]
+    }
+    with pytest.raises(ValueError, match="does not support outputPositions"):
+        reject_output_positions(workflow_dict=workflow, adapter="jobflow")
+
+
+def test_reject_output_positions_legacy_ok():
+    workflow = {"nodes": [{"id": 1, "type": "function", "value": "module.function"}]}
+    reject_output_positions(workflow_dict=workflow, adapter="jobflow")

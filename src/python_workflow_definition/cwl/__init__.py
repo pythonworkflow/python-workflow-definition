@@ -15,6 +15,7 @@ from python_workflow_definition.shared import (
     TARGET_LABEL,
     TARGET_PORT_LABEL,
     convert_nodes_list_to_dict,
+    reject_output_positions,
     remove_result,
 )
 
@@ -234,6 +235,8 @@ def _write_workflow(workflow, directory_path: str = "."):
 def write_workflow(file_name: str, directory_path: str = "."):
     with open(file_name) as f:
         workflow = json.load(f)
+
+    reject_output_positions(workflow_dict=workflow, adapter="cwl")
 
     _write_function_cwl(workflow=workflow, directory_path=directory_path)
     _write_workflow_config(workflow=workflow, directory_path=directory_path)

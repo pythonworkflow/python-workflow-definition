@@ -115,6 +115,57 @@ def get_result_edge(workflow_dict: dict) -> dict:
     raise ValueError(msg)
 
 
+def output_positions(workflow_dict: dict) -> dict[int, dict[str, int] | None]:
+    """Map each function node id to its positional output metadata."""
+    return {
+        int(node["id"]): node.get("outputPositions")
+        for node in workflow_dict[NODES_LABEL]
+        if node["type"] == "function"
+    }
+
+
+def reject_output_positions(workflow_dict: dict, adapter: str) -> None:
+    """Reject positional output metadata in adapters that do not support it."""
+    for node in workflow_dict[NODES_LABEL]:
+        if node["type"] == "function" and node.get("outputPositions") is not None:
+            msg = (
+                f"{adapter} does not support outputPositions; "
+                f"function node {node['id']} ({node['value']}) declares it"
+            )
+            raise ValueError(msg)
+
+
+def select_output(
+    result: Any,
+    source_handle: str | None,
+    positions: dict[str, int] | None,
+) -> Any:
+    """Select one output from a function's return value.
+
+    A null source handle returns the whole value. With positional metadata the
+    named handle selects by index; otherwise it selects by dictionary key.
+    """
+    if source_handle is None:
+        return result
+    if positions is not None:
+        index: int = positions[source_handle]
+        try:
+            return result[index]
+        except TypeError as error:
+            msg = (
+                f"positional output {source_handle!r} requires an "
+                f"integer-indexable return value, got {type(result).__name__}"
+            )
+            raise TypeError(msg) from error
+        except IndexError as error:
+            msg = (
+                f"positional output {source_handle!r} index {index} is out of "
+                f"range for a return value with {len(result)} items"
+            )
+            raise IndexError(msg) from error
+    return result[source_handle]
+
+
 def remove_result(workflow_dict):
     node_output_id = [
         n["id"] for n in workflow_dict[NODES_LABEL] if n["type"] == "output"

@@ -24,6 +24,25 @@ dictionary entry or the whole return value when `sourcePort` is null. The output
 may reference an earlier function, not just the last executed function. Ambiguous
 or missing output declarations raise `ValueError` before executing functions.
 
+### Positional outputs
+
+A function node may declare `outputPositions` to map output names to tuple
+indices, so tuple-returning functions can expose named ports without a wrapper:
+
+```json
+{
+  "type": "function",
+  "value": "example.calculate",
+  "outputPositions": {"product": 0, "quotient": 1}
+}
+```
+
+A named `sourcePort` then selects that index from the returned tuple. Without
+`outputPositions`, a named `sourcePort` selects a dictionary key as before, and
+a null `sourcePort` forwards the whole return value in both cases. The
+`purepython` and `executorlib` loaders support positional selection; the other
+adapters raise `ValueError` when a function node declares `outputPositions`.
+
 ## Supported Workflow Frameworks
 The following workflow management systems and execution engines are currently supported. "Import from PWD" means a
 `workflow.json` can be loaded and executed by that engine; "Export to PWD" means a workflow defined natively in that
