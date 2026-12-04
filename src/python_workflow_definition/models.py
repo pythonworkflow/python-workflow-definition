@@ -1,14 +1,17 @@
 import json
 import logging
 from pathlib import Path
-from typing import Annotated, Any, Literal, TypeVar
+from typing import Annotated, Any, Literal, Self, TypeVar
 
 from pydantic import (
     BaseModel,
     Field,
+    SerializerFunctionWrapHandler,
     ValidationError,
     field_serializer,
     field_validator,
+    model_serializer,
+    model_validator,
 )
 from typing_extensions import TypeAliasType
 
@@ -65,6 +68,35 @@ class PythonWorkflowDefinitionFunctionNode(PythonWorkflowDefinitionBaseNode):
 
     type: Literal["function"]
     value: str  # Expected format: 'module.function'
+    outputPositions: (
+        dict[
+            Annotated[str, Field(min_length=1)],
+            Annotated[int, Field(strict=True, ge=0)],
+        ]
+        | None
+    ) = None
+
+    @field_validator("outputPositions")
+    @classmethod
+    def check_output_positions(
+        cls, positions: dict[str, int] | None
+    ) -> dict[str, int] | None:
+        if positions is not None and INTERNAL_DEFAULT_HANDLE in positions:
+            msg: str = (
+                f"outputPositions cannot use reserved name '{INTERNAL_DEFAULT_HANDLE}'"
+            )
+            raise ValueError(msg)
+        return positions
+
+    @model_serializer(mode="wrap")
+    def serialize_output_positions(
+        self, handler: SerializerFunctionWrapHandler
+    ) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        # Keep legacy node JSON unchanged when positional selection is not requested.
+        if self.outputPositions is None:
+            data.pop("outputPositions", None)
+        return data
 
     @field_validator("value")
     @classmethod
@@ -131,6 +163,25 @@ class PythonWorkflowDefinitionWorkflow(BaseModel):
     version: str
     nodes: list[PythonWorkflowDefinitionNode]
     edges: list[PythonWorkflowDefinitionEdge]
+
+    @model_validator(mode="after")
+    def check_output_references(self) -> Self:
+        positions_by_node: dict[int, dict[str, int]] = {
+            node.id: node.outputPositions
+            for node in self.nodes
+            if isinstance(node, PythonWorkflowDefinitionFunctionNode)
+            and node.outputPositions is not None
+        }
+        for edge in self.edges:
+            if edge.source not in positions_by_node or edge.sourcePort in (
+                None,
+                INTERNAL_DEFAULT_HANDLE,
+            ):
+                continue
+            if edge.sourcePort not in positions_by_node[edge.source]:
+                msg: str = f"Node {edge.source} sourcePort {edge.sourcePort!r} is not declared in outputPositions"
+                raise ValueError(msg)
+        return self
 
     def dump_json(
         self,
