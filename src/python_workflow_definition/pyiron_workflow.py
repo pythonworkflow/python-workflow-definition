@@ -18,6 +18,7 @@ from python_workflow_definition.shared import (
     VERSION_LABEL,
     VERSION_NUMBER,
     get_dict,
+    reject_output_positions,
     remove_result,
     set_result_node,
     update_node_names,
@@ -314,9 +315,11 @@ def generate_get_list_function(args_of_lst):
 
 
 def load_workflow_json(file_name: str) -> Workflow:
-    content = remove_result(
-        PythonWorkflowDefinitionWorkflow.load_json_file(file_name=file_name)
+    workflow: dict = PythonWorkflowDefinitionWorkflow.load_json_file(
+        file_name=file_name
     )
+    reject_output_positions(workflow_dict=workflow, adapter="pyiron_workflow")
+    content = remove_result(workflow_dict=workflow)
 
     input_values: dict[int, object] = {}
     nodes: dict[int, Function] = {}

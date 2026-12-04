@@ -20,6 +20,7 @@ from python_workflow_definition.shared import (
     get_kwargs,
     get_list,
     get_source_handles,
+    reject_output_positions,
     remove_result,
     set_result_node,
     update_node_names,
@@ -269,11 +270,11 @@ def _get_item_from_tuple(input_obj, index, index_lst):
 
 
 def load_workflow_json(file_name: str) -> Flow:
-    content = remove_result(
-        workflow_dict=PythonWorkflowDefinitionWorkflow.load_json_file(
-            file_name=file_name
-        )
+    workflow: dict = PythonWorkflowDefinitionWorkflow.load_json_file(
+        file_name=file_name
     )
+    reject_output_positions(workflow_dict=workflow, adapter="jobflow")
+    content = remove_result(workflow_dict=workflow)
 
     edges_new_lst = []
     for edge in content[EDGES_LABEL]:

@@ -11,7 +11,10 @@ from python_workflow_definition.shared import (
     TARGET_LABEL,
     convert_nodes_list_to_dict,
     get_kwargs,
+    get_result_edge,
+    output_positions,
     remove_result,
+    select_output,
 )
 
 
@@ -47,7 +50,12 @@ def group_edges(edges_lst: list) -> list:
     return total_lst
 
 
-def _get_value(result_dict: dict, nodes_new_dict: dict, link_dict: dict):
+def _get_value(
+    result_dict: dict,
+    nodes_new_dict: dict,
+    link_dict: dict,
+    positions: dict[int, dict[str, int] | None],
+):
     source, source_handle = link_dict[SOURCE_LABEL], link_dict[SOURCE_PORT_LABEL]
     if source in result_dict:
         result = result_dict[source]
@@ -55,20 +63,22 @@ def _get_value(result_dict: dict, nodes_new_dict: dict, link_dict: dict):
         result = nodes_new_dict[source]
     else:
         raise KeyError()
-    if source_handle is None:
-        return result
-    else:
-        return result[source_handle]
+    return select_output(
+        result=result,
+        source_handle=source_handle,
+        positions=positions.get(source),
+    )
 
 
 def load_workflow_json(file_name: str):
-    content = remove_result(
-        workflow_dict=PythonWorkflowDefinitionWorkflow.load_json_file(
-            file_name=file_name
-        )
+    workflow: dict = PythonWorkflowDefinitionWorkflow.load_json_file(
+        file_name=file_name
     )
+    result_edge: dict = get_result_edge(workflow_dict=workflow)
+    content: dict = remove_result(workflow_dict=workflow)
 
     edges_new_lst = content[EDGES_LABEL]
+    positions: dict[int, dict[str, int] | None] = output_positions(content)
     nodes_new_dict = {}
     nodes_types_dict = {int(n["id"]): n["type"] for n in content[NODES_LABEL]}
     for k, v in convert_nodes_list_to_dict(nodes_list=content[NODES_LABEL]).items():
@@ -83,17 +93,23 @@ def load_workflow_json(file_name: str):
     total_new_lst = resort_total_lst(total_lst=total_lst, nodes_dict=nodes_new_dict)
 
     result_dict: dict[Any, Any] = {}
-    last_key = None
     for lst in total_new_lst:
         node = nodes_new_dict[lst[0]]
         if isfunction(node):
             kwargs = {
                 k: _get_value(
-                    result_dict=result_dict, nodes_new_dict=nodes_new_dict, link_dict=v
+                    result_dict=result_dict,
+                    nodes_new_dict=nodes_new_dict,
+                    link_dict=v,
+                    positions=positions,
                 )
                 for k, v in lst[1].items()
             }
             result_dict[lst[0]] = node(**kwargs)
-            last_key = lst[0]
 
-    return result_dict[last_key]
+    return _get_value(
+        result_dict=result_dict,
+        nodes_new_dict=nodes_new_dict,
+        link_dict=result_edge,
+        positions=positions,
+    )

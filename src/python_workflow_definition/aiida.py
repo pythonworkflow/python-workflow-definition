@@ -20,6 +20,7 @@ from python_workflow_definition.shared import (
     VERSION_LABEL,
     VERSION_NUMBER,
     convert_nodes_list_to_dict,
+    reject_output_positions,
     set_result_node,
     update_node_names,
 )
@@ -28,6 +29,7 @@ from python_workflow_definition.shared import (
 def load_workflow_json(file_name: str) -> WorkGraph:
 
     data = PythonWorkflowDefinitionWorkflow.load_json_file(file_name=file_name)
+    reject_output_positions(workflow_dict=data, adapter="aiida")
 
     wg = WorkGraph()
     task_name_mapping = {}
