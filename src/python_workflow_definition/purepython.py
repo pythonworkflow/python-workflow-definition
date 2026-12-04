@@ -11,6 +11,7 @@ from python_workflow_definition.shared import (
     TARGET_LABEL,
     convert_nodes_list_to_dict,
     get_kwargs,
+    get_result_edge,
     remove_result,
 )
 
@@ -62,11 +63,11 @@ def _get_value(result_dict: dict, nodes_new_dict: dict, link_dict: dict):
 
 
 def load_workflow_json(file_name: str):
-    content = remove_result(
-        workflow_dict=PythonWorkflowDefinitionWorkflow.load_json_file(
-            file_name=file_name
-        )
+    workflow: dict = PythonWorkflowDefinitionWorkflow.load_json_file(
+        file_name=file_name
     )
+    result_edge: dict = get_result_edge(workflow_dict=workflow)
+    content: dict = remove_result(workflow_dict=workflow)
 
     edges_new_lst = content[EDGES_LABEL]
     nodes_new_dict = {}
@@ -83,7 +84,6 @@ def load_workflow_json(file_name: str):
     total_new_lst = resort_total_lst(total_lst=total_lst, nodes_dict=nodes_new_dict)
 
     result_dict: dict[Any, Any] = {}
-    last_key = None
     for lst in total_new_lst:
         node = nodes_new_dict[lst[0]]
         if isfunction(node):
@@ -94,6 +94,9 @@ def load_workflow_json(file_name: str):
                 for k, v in lst[1].items()
             }
             result_dict[lst[0]] = node(**kwargs)
-            last_key = lst[0]
 
-    return result_dict[last_key]
+    return _get_value(
+        result_dict=result_dict,
+        nodes_new_dict=nodes_new_dict,
+        link_dict=result_edge,
+    )

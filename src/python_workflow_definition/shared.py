@@ -102,6 +102,19 @@ def set_result_node(workflow_dict):
     return workflow_dict
 
 
+def get_result_edge(workflow_dict: dict) -> dict:
+    """Resolve the single workflow output supported by the Python executors."""
+    outputs: list = [n for n in workflow_dict[NODES_LABEL] if n["type"] == "output"]
+    if len(outputs) == 1:
+        edges: list = [
+            e for e in workflow_dict[EDGES_LABEL] if e[TARGET_LABEL] == outputs[0]["id"]
+        ]
+        if len(edges) == 1:
+            return edges[0]
+    msg: str = "Expected exactly one output node with one incoming edge"
+    raise ValueError(msg)
+
+
 def remove_result(workflow_dict):
     node_output_id = [
         n["id"] for n in workflow_dict[NODES_LABEL] if n["type"] == "output"
