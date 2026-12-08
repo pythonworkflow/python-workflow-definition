@@ -71,6 +71,7 @@ jobs:
       run: |
         pip install --no-deps --no-build-isolation -e .
         conda install -c conda-forge jupyter papermill
+        verdi config set warnings.development_version False
         verdi presto --profile-name pwd
         sudo apt-get install -y $(cat binder/apt.txt)
     - name: Create Additional Conda Environments
@@ -112,6 +113,7 @@ jobs:
         pip install --no-deps --no-build-isolation -e example_workflows/quantum_espresso/qe_xml_parser
         pip install --no-deps --no-build-isolation -e .
         conda install -c conda-forge jupyter papermill
+        verdi config set warnings.development_version False
         verdi presto --profile-name pwd
     - name: Tests
       shell: bash -l {0}
@@ -144,6 +146,7 @@ jobs:
       run: |
         pip install --no-deps --no-build-isolation -e .
         conda install -c conda-forge jupyter papermill
+        verdi config set warnings.development_version False
         verdi presto --profile-name pwd
     - name: Tests
       shell: bash -l {0}
@@ -212,6 +215,7 @@ jobs:
       shell: bash -l {0}
       timeout-minutes: 30
       run: |
+        verdi config set warnings.development_version False
         verdi presto --profile-name pwd
         pip install . --no-deps --no-build-isolation
         python -m unittest discover tests
@@ -237,6 +241,7 @@ jobs:
       shell: bash -l {0}
       timeout-minutes: 30
       run: |
+        verdi config set warnings.development_version False
         verdi presto --profile-name pwd
         pip install . --no-deps --no-build-isolation
         coverage run
