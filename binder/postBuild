@@ -4,5 +4,6 @@ conda env create -n postprocessing -f example_workflows/nfdi/source/envs/postpro
 conda env update --name base --file example_workflows/quantum_espresso/environment.yml
 pip install -e example_workflows/quantum_espresso/qe_xml_parser
 pip install -e python_workflow_definition
+verdi config set warnings.development_version False
 verdi presto --profile-name pwd
 mv example_workflows/quantum_espresso/espresso ~
