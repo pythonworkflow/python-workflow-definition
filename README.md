@@ -16,6 +16,14 @@ the connections between the different Python functions and a conda environment f
 The files are not intended to be human readable, but rather interact as a machine readable exchange format between the 
 different workflow engines to enable interoperability. 
 
+### Workflow result selection
+
+The `purepython` and `executorlib` loaders require exactly one output node with
+one incoming edge. They return the value selected by that edge, including a named
+dictionary entry or the whole return value when `sourcePort` is null. The output
+may reference an earlier function, not just the last executed function. Ambiguous
+or missing output declarations raise `ValueError` before executing functions.
+
 ## Supported Workflow Frameworks
 The following workflow management systems and execution engines are currently supported. "Import from PWD" means a
 `workflow.json` can be loaded and executed by that engine; "Export to PWD" means a workflow defined natively in that
