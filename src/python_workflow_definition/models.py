@@ -5,10 +5,14 @@ from typing import Annotated, Any, Literal, TypeVar
 
 from pydantic import (
     BaseModel,
+    ConfigDict,
     Field,
+    SerializerFunctionWrapHandler,
     ValidationError,
     field_serializer,
     field_validator,
+    model_serializer,
+    model_validator,
 )
 from typing_extensions import TypeAliasType
 
@@ -57,6 +61,34 @@ class PythonWorkflowDefinitionOutputNode(PythonWorkflowDefinitionBaseNode):
     name: str
 
 
+class IndexOutputSelector(BaseModel):
+    """Select one tuple/list element by its non-negative position."""
+
+    model_config = ConfigDict(extra="forbid")
+    select: Literal["index"]
+    index: Annotated[int, Field(strict=True, ge=0)]
+
+
+class NameOutputSelector(BaseModel):
+    """Select the dictionary key or PortModel field named by the port."""
+
+    model_config = ConfigDict(extra="forbid")
+    select: Literal["name"]
+
+
+class WholeOutputSelector(BaseModel):
+    """Forward the complete return value."""
+
+    model_config = ConfigDict(extra="forbid")
+    select: Literal["whole"]
+
+
+OutputSelector = Annotated[
+    IndexOutputSelector | NameOutputSelector | WholeOutputSelector,
+    Field(discriminator="select"),
+]
+
+
 class PythonWorkflowDefinitionFunctionNode(PythonWorkflowDefinitionBaseNode):
     """
     Model for function execution nodes.
@@ -64,7 +96,29 @@ class PythonWorkflowDefinitionFunctionNode(PythonWorkflowDefinitionBaseNode):
     """
 
     type: Literal["function"]
+    outputs: dict[str, OutputSelector] | None = None
     value: str  # Expected format: 'module.function'
+
+    @field_validator("outputs")
+    @classmethod
+    def check_output_names(
+        cls, outputs: dict[str, OutputSelector] | None
+    ) -> dict[str, OutputSelector] | None:
+        if outputs is not None and any(
+            not name or name == INTERNAL_DEFAULT_HANDLE for name in outputs
+        ):
+            msg: str = "Output names must be non-empty and cannot be '__result__'"
+            raise ValueError(msg)
+        return outputs
+
+    @model_serializer(mode="wrap")
+    def omit_legacy_outputs(
+        self, handler: SerializerFunctionWrapHandler
+    ) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        if self.outputs is None:
+            data.pop("outputs", None)
+        return data
 
     @field_validator("value")
     @classmethod
@@ -131,6 +185,27 @@ class PythonWorkflowDefinitionWorkflow(BaseModel):
     version: str
     nodes: list[PythonWorkflowDefinitionNode]
     edges: list[PythonWorkflowDefinitionEdge]
+
+    @model_validator(mode="after")
+    def check_declared_output_references(self) -> "PythonWorkflowDefinitionWorkflow":
+        functions: dict[int, PythonWorkflowDefinitionFunctionNode] = {
+            node.id: node
+            for node in self.nodes
+            if isinstance(node, PythonWorkflowDefinitionFunctionNode)
+        }
+        for edge in self.edges:
+            node: PythonWorkflowDefinitionFunctionNode | None = functions.get(
+                edge.source
+            )
+            if (
+                node is not None
+                and node.outputs is not None
+                and edge.sourcePort not in (None, INTERNAL_DEFAULT_HANDLE)
+                and edge.sourcePort not in node.outputs
+            ):
+                msg: str = f"Node {node.id} has no declared output '{edge.sourcePort}'"
+                raise ValueError(msg)
+        return self
 
     def dump_json(
         self,

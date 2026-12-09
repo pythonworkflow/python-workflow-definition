@@ -16,6 +16,84 @@ the connections between the different Python functions and a conda environment f
 The files are not intended to be human readable, but rather interact as a machine readable exchange format between the 
 different workflow engines to enable interoperability. 
 
+### Workflow result selection
+
+The `purepython` and `executorlib` loaders require exactly one output node with
+one incoming edge. They return the value selected by that edge, including a named
+dictionary entry or the whole return value when `sourcePort` is null. The output
+may reference an earlier function, not just the last executed function. Ambiguous
+or missing output declarations raise `ValueError` before executing functions.
+
+### Named function outputs
+
+Function nodes may declare an optional `outputs` mapping. Edges still use string
+port names (or null); each declaration explicitly says how to select its value:
+
+```json
+{
+  "id": 1,
+  "type": "function",
+  "value": "module.function",
+  "outputs": {
+    "product": {"select": "index", "index": 0},
+    "quotient": {"select": "index", "index": 1},
+    "length": {"select": "name"},
+    "result": {"select": "whole"}
+  }
+}
+```
+
+These entries illustrate three independent selectors; declare the ones appropriate
+for the function's return value:
+
+- `index` extracts a tuple/list element. `index` is required and must be a
+  non-negative integer, not a boolean, float, or numeric string.
+- `name` looks up the dictionary key or `PortModel` field matching the declared
+  port name. For example, `"sourcePort": "length"` selects `returned["length"]`.
+  Current AiiDA `PortModel` implements this string-key lookup protocol; no AiiDA
+  dependency is needed by the Python selectors.
+- `whole` forwards the complete return value, including a tuple, list, dictionary,
+  or `PortModel` used as one aggregate output.
+
+An edge with `"sourcePort": "product"` uses the `product` declaration; this also
+applies to the edge into the workflow output node. A null or omitted `sourcePort`
+continues to mean the complete return value, even when declarations are present.
+No selector is inferred from return annotations or from the order of edges.
+
+Selector objects reject unknown fields. Only `index` accepts an `index` field.
+Empty output names and the internal reserved name `__result__` are invalid. A
+named reference to a function with declarations must name a declared port; this
+is checked before importing or executing functions. An out-of-range index,
+missing runtime key/field, or incompatible return container fails at execution.
+An empty mapping declares no named ports. Omitted or null `outputs` retains the
+adapter's legacy behavior and is omitted when serialized, so existing function
+nodes round-trip without a new field.
+
+The `purepython`, `executorlib`, and `jobflow` loaders support these selectors.
+The Python loaders return the selected value (a future for executorlib function
+results). For workflows using declarations, jobflow creates selection jobs and
+sets `Flow.output` from the workflow output edge; obtain that value by resolving
+`flow.output` against the `JobStore` after running the flow. Jobflow retains its
+legacy `Flow` contract when all function declarations are omitted. JobStore's
+normal serialization restrictions still apply (for example, tuples become JSON
+arrays); arbitrary Python objects are not made serializable by a selector.
+
+The jobflow exporter records explicit selectors from `OutputReference` accesses:
+string keys/attributes become `name`, non-negative indices become `index` with
+ports named `index_0`, `index_1`, etc., and whole references use a `result` port.
+Repeated references reuse the same declaration. Generated names that collide
+with a different selection are rejected rather than silently renamed. The
+exporter supports keyword function arguments, direct references, and one level
+of list/dictionary aggregation. Chained selections, deeper nested references,
+positional function arguments, and aggregate/literal `Flow.output` expressions
+are rejected as unrepresentable. If `Flow.output` is omitted, the existing
+terminal-node inference supplies a whole-value output.
+
+The `aiida` (aiida-workgraph), `cwl`, `pyiron_base`, and `pyiron_workflow` adapters
+currently reject function `outputs` declarations before creating resources or
+writing files. Their legacy workflows remain supported; selector declarations
+are not silently discarded.
+
 ## Supported Workflow Frameworks
 The following workflow management systems and execution engines are currently supported. "Import from PWD" means a
 `workflow.json` can be loaded and executed by that engine; "Export to PWD" means a workflow defined natively in that

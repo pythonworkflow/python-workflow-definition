@@ -19,6 +19,7 @@ from python_workflow_definition.shared import (
     convert_nodes_list_to_dict,
     get_kwargs,
     get_source_handles,
+    reject_output_selectors,
     remove_result,
     set_result_node,
     update_node_names,
@@ -226,14 +227,13 @@ def _get_edges_dict(
 
 
 def load_workflow_json(file_name: str, project: Project | None = None):
+    workflow: dict[str, Any] = PythonWorkflowDefinitionWorkflow.load_json_file(
+        file_name=file_name
+    )
+    reject_output_selectors(workflow_dict=workflow, adapter="pyiron_base")
     if project is None:
         project = Project(".")
-
-    content = remove_result(
-        workflow_dict=PythonWorkflowDefinitionWorkflow.load_json_file(
-            file_name=file_name
-        )
-    )
+    content = remove_result(workflow_dict=workflow)
 
     edges_new_lst = content[EDGES_LABEL]
     nodes_types_dict = {int(n["id"]): n["type"] for n in content[NODES_LABEL]}

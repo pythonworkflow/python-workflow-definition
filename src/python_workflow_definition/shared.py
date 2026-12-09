@@ -102,6 +102,21 @@ def set_result_node(workflow_dict):
     return workflow_dict
 
 
+def get_result_edge(workflow_dict: dict[str, Any]) -> dict[str, Any]:
+    """Resolve the single workflow output supported by the Python executors."""
+    outputs: list[dict[str, Any]] = [
+        n for n in workflow_dict[NODES_LABEL] if n["type"] == "output"
+    ]
+    if len(outputs) == 1:
+        edges: list[dict[str, Any]] = [
+            e for e in workflow_dict[EDGES_LABEL] if e[TARGET_LABEL] == outputs[0]["id"]
+        ]
+        if len(edges) == 1:
+            return edges[0]
+    msg: str = "Expected exactly one output node with one incoming edge"
+    raise ValueError(msg)
+
+
 def remove_result(workflow_dict):
     node_output_id = [
         n["id"] for n in workflow_dict[NODES_LABEL] if n["type"] == "output"
@@ -112,3 +127,34 @@ def remove_result(workflow_dict):
             e for e in workflow_dict[EDGES_LABEL] if e[TARGET_LABEL] != node_output_id
         ],
     }
+
+
+def select_output(
+    result: Any, source_port: str | None, outputs: dict[str, Any] | None
+) -> Any:
+    """Resolve an explicit selector, or retain legacy dictionary lookup."""
+    if source_port is None:
+        return result
+    if outputs is None:
+        return result[source_port]
+    selector: dict[str, Any] = outputs[source_port]
+    if selector["select"] == "whole":
+        return result
+    if selector["select"] == "name":
+        # PortModel implements the same string-key lookup as dictionaries.
+        return result[source_port]
+    if not isinstance(result, (tuple, list)):
+        msg: str = f"Output '{source_port}' index selector requires a tuple or list"
+        raise TypeError(msg)
+    return result[selector["index"]]
+
+
+def reject_output_selectors(workflow_dict: dict[str, Any], adapter: str) -> None:
+    """Unsupported adapters must reject declarations before creating resources."""
+    if any(
+        node.get("outputs") is not None
+        for node in workflow_dict[NODES_LABEL]
+        if node["type"] == "function"
+    ):
+        msg: str = f"{adapter} does not support function outputs declarations"
+        raise ValueError(msg)
