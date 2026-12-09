@@ -18,6 +18,31 @@ def dictionary(x: float) -> dict[str, float]:
 
 def double(x: float) -> float:
     return 2 * x
+
+
+def pair(x):
+    return x * 2, x / 2
+
+
+def sequence(x):
+    return [x * 2, x / 2]
+
+
+def misleading_annotation(x) -> tuple:
+    return {"value": x}
+
+
+def constant():
+    return (20, 5)
+
+
+def port_model(x):
+    from aiida.engine.processes.port_model import PortModel
+
+    class Outputs(PortModel):
+        value: float
+
+    return Outputs(value=x)
 """
 
 
