@@ -8,6 +8,7 @@ from python_workflow_definition.models import (
     PythonWorkflowDefinitionInputNode,
     PythonWorkflowDefinitionOutputNode,
     PythonWorkflowDefinitionFunctionNode,
+    PythonWorkflowDefinitionWorkflowNode,
     PythonWorkflowDefinitionEdge,
     PythonWorkflowDefinitionWorkflow,
     INTERNAL_DEFAULT_HANDLE,
@@ -199,6 +200,146 @@ class TestModels(unittest.TestCase):
         self.assertIsInstance(
             self.workflow.nodes[0], PythonWorkflowDefinitionInputNode
         )
+
+    def test_workflow_node_nested_roundtrip(self):
+        nested_workflow_dict = {
+            "version": "0.1.1",
+            "nodes": [
+                {
+                    "id": 0,
+                    "type": "workflow",
+                    "nodes": [
+                        {"id": 0, "type": "function", "value": "workflow.add"},
+                        {"id": 1, "type": "input", "value": None, "name": "a"},
+                        {"id": 2, "type": "input", "value": None, "name": "b"},
+                        {"id": 3, "type": "output", "name": "s"},
+                    ],
+                    "edges": [
+                        {"target": 0, "targetPort": "x", "source": 1, "sourcePort": None},
+                        {"target": 0, "targetPort": "y", "source": 2, "sourcePort": None},
+                        {"target": 3, "targetPort": None, "source": 0, "sourcePort": None},
+                    ],
+                },
+                {"id": 2, "type": "input", "value": 3, "name": "x"},
+                {"id": 4, "type": "output", "name": "second"},
+            ],
+            "edges": [
+                {"target": 0, "targetPort": "a", "source": 2, "sourcePort": None},
+                {"target": 4, "targetPort": None, "source": 0, "sourcePort": "s"},
+            ],
+        }
+        wf = PythonWorkflowDefinitionWorkflow(**nested_workflow_dict)
+        node = wf.nodes[0]
+        self.assertIsInstance(node, PythonWorkflowDefinitionWorkflowNode)
+        self.assertIsInstance(node.nodes[0], PythonWorkflowDefinitionFunctionNode)
+        self.assertEqual(node.nodes[0].value, "workflow.add")
+        self.assertEqual(node.nodes[1].name, "a")
+        self.assertEqual(len(node.edges), 3)
+        json_str = wf.dump_json()
+        reloaded = PythonWorkflowDefinitionWorkflow(
+            **PythonWorkflowDefinitionWorkflow.load_json_str(json_str)
+        )
+        reloaded_node = reloaded.nodes[0]
+        self.assertIsInstance(reloaded_node, PythonWorkflowDefinitionWorkflowNode)
+        self.assertEqual(reloaded_node.nodes[0].value, "workflow.add")
+        self.assertEqual(reloaded_node.nodes[3].name, "s")
+
+    def test_workflow_node_nested_two_use_sites(self):
+        """Two uses of the same template nest by value with outer wiring."""
+        inner_nodes = [
+            {"id": 0, "type": "function", "value": "workflow.add"},
+            {"id": 1, "type": "input", "value": None, "name": "a"},
+            {"id": 2, "type": "input", "value": None, "name": "b"},
+            {"id": 3, "type": "output", "name": "s"},
+        ]
+        inner_edges = [
+            {"target": 0, "targetPort": "x", "source": 1, "sourcePort": None},
+            {"target": 0, "targetPort": "y", "source": 2, "sourcePort": None},
+            {"target": 3, "targetPort": None, "source": 0, "sourcePort": None},
+        ]
+        wf = PythonWorkflowDefinitionWorkflow(
+            **{
+                "version": "0.1.1",
+                "nodes": [
+                    {"id": 0, "type": "workflow", "nodes": inner_nodes, "edges": inner_edges},
+                    {"id": 1, "type": "workflow", "nodes": inner_nodes, "edges": inner_edges},
+                    {"id": 2, "type": "input", "value": 3, "name": "x"},
+                    {"id": 3, "type": "input", "value": 4, "name": "y"},
+                    {"id": 4, "type": "output", "name": "second"},
+                ],
+                "edges": [
+                    {"target": 0, "targetPort": "a", "source": 2, "sourcePort": None},
+                    {"target": 0, "targetPort": "b", "source": 3, "sourcePort": None},
+                    {"target": 1, "targetPort": "a", "source": 0, "sourcePort": "s"},
+                    {"target": 1, "targetPort": "b", "source": 3, "sourcePort": None},
+                    {"target": 4, "targetPort": None, "source": 1, "sourcePort": "s"},
+                ],
+            }
+        )
+        self.assertEqual(len(wf.nodes), 5)
+        reloaded = PythonWorkflowDefinitionWorkflow(
+            **PythonWorkflowDefinitionWorkflow.load_json_str(wf.dump_json())
+        )
+        self.assertIsInstance(reloaded.nodes[0], PythonWorkflowDefinitionWorkflowNode)
+        self.assertIsInstance(reloaded.nodes[1], PythonWorkflowDefinitionWorkflowNode)
+
+    def test_workflow_node_unknown_outer_ports(self):
+        inner_nodes = [
+            {"id": 0, "type": "input", "name": "a"},
+            {"id": 1, "type": "output", "name": "s"},
+        ]
+        base = {
+            "version": "0.1.1",
+            "nodes": [
+                {"id": 0, "type": "workflow", "nodes": inner_nodes, "edges": []},
+                {"id": 1, "type": "input", "value": 1, "name": "x"},
+                {"id": 2, "type": "output", "name": "out"},
+            ],
+        }
+        with self.assertRaises(ValidationError):
+            PythonWorkflowDefinitionWorkflow(
+                **{
+                    **base,
+                    "edges": [
+                        {"target": 0, "targetPort": "unknown", "source": 1, "sourcePort": None},
+                    ],
+                }
+            )
+        with self.assertRaises(ValidationError):
+            PythonWorkflowDefinitionWorkflow(
+                **{
+                    **base,
+                    "edges": [
+                        {"target": 2, "targetPort": None, "source": 0, "sourcePort": "unknown"},
+                    ],
+                }
+            )
+        with self.assertRaises(ValidationError):
+            PythonWorkflowDefinitionWorkflow(
+                **{
+                    **base,
+                    "edges": [
+                        {"target": 2, "targetPort": None, "source": 0, "sourcePort": None},
+                    ],
+                }
+            )
+
+    def test_workflow_node_unknown_nested_type(self):
+        with self.assertRaises(ValidationError):
+            PythonWorkflowDefinitionWorkflow(
+                **{
+                    "version": "0.1.1",
+                    "nodes": [
+                        {
+                            "id": 0,
+                            "type": "workflow",
+                            "nodes": [{"id": 0, "type": "mystery"}],
+                            "edges": [],
+                        }
+                    ],
+                    "edges": [],
+                }
+            )
 
     def test_dump_json(self):
         json_str = self.workflow.dump_json()
