@@ -203,7 +203,7 @@ class TestModels(unittest.TestCase):
 
     def test_workflow_node_nested_roundtrip(self):
         nested_workflow_dict = {
-            "version": "0.1.1",
+            "version": "0.1",
             "nodes": [
                 {
                     "id": 0,
@@ -259,7 +259,7 @@ class TestModels(unittest.TestCase):
         ]
         wf = PythonWorkflowDefinitionWorkflow(
             **{
-                "version": "0.1.1",
+                "version": "0.1",
                 "nodes": [
                     {"id": 0, "type": "workflow", "nodes": inner_nodes, "edges": inner_edges},
                     {"id": 1, "type": "workflow", "nodes": inner_nodes, "edges": inner_edges},
@@ -289,7 +289,7 @@ class TestModels(unittest.TestCase):
             {"id": 1, "type": "output", "name": "s"},
         ]
         base = {
-            "version": "0.1.1",
+            "version": "0.1",
             "nodes": [
                 {"id": 0, "type": "workflow", "nodes": inner_nodes, "edges": []},
                 {"id": 1, "type": "input", "value": 1, "name": "x"},
@@ -328,7 +328,7 @@ class TestModels(unittest.TestCase):
         with self.assertRaises(ValidationError):
             PythonWorkflowDefinitionWorkflow(
                 **{
-                    "version": "0.1.1",
+                    "version": "0.1",
                     "nodes": [
                         {
                             "id": 0,
