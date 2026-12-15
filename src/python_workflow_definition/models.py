@@ -66,6 +66,15 @@ class PythonWorkflowDefinitionFunctionNode(PythonWorkflowDefinitionBaseNode):
     type: Literal["function"]
     value: str  # Expected format: 'module.function'
 
+    output: Any = Field(
+        default=None,
+        description="Optional captured output from an execution of this function.",
+    )
+    working_directory: str | None = Field(
+        default=None,
+        description="Optional working-directory path associated with an execution.",
+    )
+
     @field_validator("value")
     @classmethod
     def check_value_format(cls, v: str):

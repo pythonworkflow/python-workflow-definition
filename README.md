@@ -16,6 +16,10 @@ the connections between the different Python functions and a conda environment f
 The files are not intended to be human readable, but rather interact as a machine readable exchange format between the 
 different workflow engines to enable interoperability. 
 
+Optional recorded function results and working directories are described in
+[execution metadata](documentation/execution_metadata.md). These fields preserve
+run context without changing workflow execution.
+
 ## Supported Workflow Frameworks
 The following workflow management systems and execution engines are currently supported. "Import from PWD" means a
 `workflow.json` can be loaded and executed by that engine; "Export to PWD" means a workflow defined natively in that

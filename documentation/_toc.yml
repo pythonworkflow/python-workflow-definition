@@ -2,6 +2,7 @@ format: jb-book
 root: README
 chapters:
 - file: intro.md
+- file: execution_metadata.md
 - file: arithmetic.md
   sections:
     - file: example_workflows/arithmetic/aiida.ipynb
