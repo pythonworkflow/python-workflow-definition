@@ -1,7 +1,11 @@
+---
+orphan: true
+---
+
 # Optional execution metadata
 
-A workflow recipe describes functions and their connections. An exported run can
-also record optional execution metadata on each function node:
+A workflow recipe describes functions and their connections. A function node
+can also record a result and working directory from an earlier execution:
 
 ```json
 {
@@ -20,20 +24,20 @@ For a portable bundle, exporters should use paths relative to their bundle's
 workflow file and document that convention.
 
 `output` holds an optional captured result. Use JSON-serializable values when
-exporting a workflow to JSON. A filename in an output is an ordinary string;
-this field does not attach files or define a filename extension convention.
+exporting a workflow to JSON. Filenames in a result are ordinary strings; this
+field does not attach the files.
 
 Both fields default to `None`, so existing recipes remain valid. Standard model
 serialization includes these defaults as JSON `null`; callers can request
 `exclude_none=True` when exporting. Readers that ignore unknown fields can still
 read the recipe, but may discard its execution metadata when re-exporting it.
 
-These fields describe a recorded execution. They do not execute functions,
-change their arguments, or update themselves when a workflow engine runs a
-recipe. A `working_directory` **input node** still supplies an argument through
-an edge; the function-node field records context separately.
+Exporters can supply these fields when execution information is available. The
+engine adapters do not populate them automatically, reuse a captured result,
+or change the process directory because a field is present. A
+`working_directory` **input node** still supplies an argument through an edge;
+the function-node field records context separately.
 
-An initial use is importing an exported workflow and its calculation files into
-NOMAD. NOMAD can retain this context and link graph tasks to parsed calculation
-records. Workflow grouping, source-path inference, and archive references belong
-to the NOMAD parser; they are not additions to the PWD execution model.
+For example, a data repository can use this context to associate a workflow step
+with its calculation files. Resolving those files is the importing application's
+responsibility.
