@@ -9,6 +9,7 @@ from pydantic import (
     ValidationError,
     field_serializer,
     field_validator,
+    model_validator,
 )
 from typing_extensions import TypeAliasType
 
@@ -21,6 +22,7 @@ __all__ = (
     "PythonWorkflowDefinitionInputNode",
     "PythonWorkflowDefinitionOutputNode",
     "PythonWorkflowDefinitionFunctionNode",
+    "PythonWorkflowDefinitionWorkflowNode",
     "PythonWorkflowDefinitionEdge",
     "PythonWorkflowDefinitionWorkflow",
 )
@@ -78,11 +80,74 @@ class PythonWorkflowDefinitionFunctionNode(PythonWorkflowDefinitionBaseNode):
         return v
 
 
+def _inner_port_names(
+    nodes: list["PythonWorkflowDefinitionNode"],
+) -> tuple[set[str], set[str]]:
+    """Return `(input_names, output_names)` declared by inner nodes."""
+    inner_inputs = {
+        node.name
+        for node in nodes
+        if isinstance(node, PythonWorkflowDefinitionInputNode)
+    }
+    inner_outputs = {
+        node.name
+        for node in nodes
+        if isinstance(node, PythonWorkflowDefinitionOutputNode)
+    }
+    return inner_inputs, inner_outputs
+
+
+def _check_edges_against_workflow_nodes(
+    nodes: list["PythonWorkflowDefinitionNode"],
+    edges: list["PythonWorkflowDefinitionEdge"],
+) -> None:
+    """Validate edges that touch nested-workflow nodes.
+
+    A target port on a workflow node must name one of its inner input
+    nodes. A source port from a workflow node must name one of its inner
+    output nodes and must be explicit (no default output).
+    """
+    by_id = {node.id: node for node in nodes}
+    for edge in edges:
+        target = by_id.get(edge.target)
+        if isinstance(target, PythonWorkflowDefinitionWorkflowNode):
+            inner_inputs, _ = _inner_port_names(target.nodes)
+            if edge.targetPort not in inner_inputs:
+                msg = (
+                    f"Unknown target port {edge.targetPort!r} for workflow "
+                    f"node {edge.target}: must match one of {sorted(inner_inputs)}."
+                )
+                raise ValueError(msg)
+        source = by_id.get(edge.source)
+        if isinstance(source, PythonWorkflowDefinitionWorkflowNode):
+            _, inner_outputs = _inner_port_names(source.nodes)
+            if edge.sourcePort not in inner_outputs:
+                msg = (
+                    f"Unknown source port {edge.sourcePort!r} for workflow "
+                    f"node {edge.source}: must match one of {sorted(inner_outputs)}."
+                )
+                raise ValueError(msg)
+
+
+class PythonWorkflowDefinitionWorkflowNode(PythonWorkflowDefinitionBaseNode):
+    """Model for nested-workflow nodes holding inner nodes and edges directly."""
+
+    type: Literal["workflow"]
+    nodes: list["PythonWorkflowDefinitionNode"] = Field(default_factory=list)
+    edges: list["PythonWorkflowDefinitionEdge"] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def check_inner_edges(self):
+        _check_edges_against_workflow_nodes(self.nodes, self.edges)
+        return self
+
+
 # Discriminated Union for Nodes
 PythonWorkflowDefinitionNode = Annotated[
     PythonWorkflowDefinitionInputNode
     | PythonWorkflowDefinitionOutputNode
-    | PythonWorkflowDefinitionFunctionNode,
+    | PythonWorkflowDefinitionFunctionNode
+    | PythonWorkflowDefinitionWorkflowNode,
     Field(discriminator="type"),
 ]
 
@@ -131,6 +196,11 @@ class PythonWorkflowDefinitionWorkflow(BaseModel):
     version: str
     nodes: list[PythonWorkflowDefinitionNode]
     edges: list[PythonWorkflowDefinitionEdge]
+
+    @model_validator(mode="after")
+    def check_workflow_edges(self):
+        _check_edges_against_workflow_nodes(self.nodes, self.edges)
+        return self
 
     def dump_json(
         self,
@@ -264,3 +334,7 @@ class PythonWorkflowDefinitionWorkflow(BaseModel):
         except OSError as e:
             logger.error(f"Error reading JSON file {file_name}: {e}", exc_info=True)
             raise
+
+
+PythonWorkflowDefinitionWorkflowNode.model_rebuild()
+PythonWorkflowDefinitionWorkflow.model_rebuild()
