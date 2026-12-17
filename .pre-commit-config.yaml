@@ -8,3 +8,13 @@ repos:
         files: ^src/python_workflow_definition/
       - id: ruff-format
         name: ruff format
+  - repo: local
+    hooks:
+      - id: notebook-pairs
+        name: regenerate paired notebooks
+        entry: bash .github/scripts/regenerate-notebooks.sh
+        language: python
+        additional_dependencies: [jupytext]
+        pass_filenames: false
+        always_run: true
+        files: ^example_workflows/[^/]+/([^/]+_notebook\.py|[^/]+\.ipynb)$
