@@ -1,0 +1,2 @@
+# Collapse generated notebook JSON on GitHub; ordinary Git diffs stay intact.
+example_workflows/*/*.ipynb linguist-generated=true

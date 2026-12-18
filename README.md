@@ -92,6 +92,23 @@ library.
 
 The corresponding Jupyter notebooks demonstrate this functionality:
 
+Examples are authored as Jupytext `py:percent` files and paired with a
+generated notebook beside each source: edit
+`example_workflows/<family>/<engine>_notebook.py` (the authoritative source)
+and let tooling regenerate the pristine `example_workflows/<family>/<engine>.ipynb`
+next to it. The `_notebook.py` suffix prevents shadowing the installed engine
+packages (there is never an `aiida.py`), and the generated name drops the
+suffix. Because the notebook sits in the family directory, relative imports,
+`workflow.json` reads and support files work naturally with no setup cell.
+Do not hand-edit the generated `.ipynb` as a source of truth; run the
+`notebook-pairs` pre-commit hook (or
+`bash .github/scripts/regenerate-notebooks.sh`) to regenerate it. If you
+experiment by executing the paired notebook locally, export cell inputs back
+to the source with
+`jupytext --to py:percent <engine>.ipynb --output <engine>_notebook.py` and
+rerun the hook to restore the pristine notebook. Executed outputs live only
+in CI artifacts and the example book, never in the committed paired notebooks.
+
 | Example                                                                                                        | Explanation                                                                                                               | 
 |----------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------|
 | [example_workflows/arithmetic/aiida.ipynb](example_workflows/arithmetic/aiida.ipynb)                           | Define Workflow with aiida and execute it with jobflow and pyiron_base.                                                   |
