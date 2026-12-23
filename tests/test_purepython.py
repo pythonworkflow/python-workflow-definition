@@ -1,3 +1,4 @@
+import json
 import sys
 import unittest
 from python_workflow_definition.purepython import load_workflow_json
@@ -63,6 +64,19 @@ class TestPurePython(unittest.TestCase):
 
         with open("workflow.json", "w") as f:
             f.write(workflow_str)
+
+        self.assertEqual(load_workflow_json(file_name="workflow.json"), 6.25)
+
+    def test_execution_metadata_does_not_override_execution(self):
+        workflow = json.loads(workflow_str)
+        workflow["nodes"][0].update(
+            output={"prod": 100, "div": 100},
+            working_directory="recorded/run_directory",
+        )
+        with open("workflow.py", "w") as f:
+            f.write(function_str)
+        with open("workflow.json", "w") as f:
+            json.dump(workflow, f)
 
         self.assertEqual(load_workflow_json(file_name="workflow.json"), 6.25)
 

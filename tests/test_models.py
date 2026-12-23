@@ -161,6 +161,65 @@ class TestModels(unittest.TestCase):
         with self.assertRaises(ValidationError):
             PythonWorkflowDefinitionFunctionNode(id=1, type="function", value="module.")
 
+    def test_function_node_execution_metadata_is_optional(self):
+        node = PythonWorkflowDefinitionFunctionNode(
+            id=1, type="function", value="module.function"
+        )
+        self.assertIsNone(node.output)
+        self.assertIsNone(node.working_directory)
+
+    def test_function_node_execution_metadata_roundtrip(self):
+        # Outputs can be scalars, arrays, or structured JSON, including filenames.
+        for output in (None, 0, False, "result.xml", [1, 2], {"energy": -12.3}):
+            with self.subTest(output=output):
+                node = PythonWorkflowDefinitionFunctionNode(
+                    id=1,
+                    type="function",
+                    value="module.function",
+                    output=output,
+                    working_directory="calculations/strain_01",
+                )
+                reloaded = PythonWorkflowDefinitionFunctionNode.model_validate_json(
+                    node.model_dump_json()
+                )
+                self.assertEqual(reloaded.output, output)
+                self.assertEqual(reloaded.working_directory, "calculations/strain_01")
+
+    def test_function_node_working_directory_must_be_a_string(self):
+        for directory in (0, False, [], {}):
+            with self.subTest(directory=directory):
+                with self.assertRaises(ValidationError):
+                    PythonWorkflowDefinitionFunctionNode(
+                        id=1,
+                        type="function",
+                        value="module.function",
+                        working_directory=directory,
+                    )
+
+    def test_recipe_export_can_omit_execution_metadata(self):
+        recipe = json.loads(self.workflow.dump_json(exclude_none=True))
+        function = recipe["nodes"][1]
+        self.assertNotIn("output", function)
+        self.assertNotIn("working_directory", function)
+        reloaded = PythonWorkflowDefinitionWorkflow.model_validate_json(
+            json.dumps(recipe)
+        )
+        self.assertIsNone(reloaded.nodes[1].output)
+        self.assertIsNone(reloaded.nodes[1].working_directory)
+
+    def test_workflow_execution_metadata_survives_export(self):
+        self.valid_workflow_dict["nodes"][1].update(
+            output={"files": ["result.xml"], "converged": True},
+            working_directory="runs/relax",
+        )
+        workflow = PythonWorkflowDefinitionWorkflow(**self.valid_workflow_dict)
+        reloaded = PythonWorkflowDefinitionWorkflow(
+            **PythonWorkflowDefinitionWorkflow.load_json_str(workflow.dump_json())
+        )
+        node = reloaded.nodes[1]
+        self.assertEqual(node.output, {"files": ["result.xml"], "converged": True})
+        self.assertEqual(node.working_directory, "runs/relax")
+
     def test_edge(self):
         edge = PythonWorkflowDefinitionEdge(source=1, target=2)
         self.assertEqual(edge.source, 1)
